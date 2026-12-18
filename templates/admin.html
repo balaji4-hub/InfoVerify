@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - InfoVerify{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Admin Analytics Dashboard</h2>
+
+    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.25rem 0; text-align:center;">
+        <div style="background:#f8fafc; padding:1rem; border-radius:6px; border:1px solid #e2e8f0;">
+            <div class="muted" style="font-size:0.85rem;">Total Users</div>
+            <div style="font-size:1.5rem; font-weight:700;">{{ total_users }}</div>
+        </div>
+        <div style="background:#f8fafc; padding:1rem; border-radius:6px; border:1px solid #e2e8f0;">
+            <div class="muted" style="font-size:0.85rem;">Submissions</div>
+            <div style="font-size:1.5rem; font-weight:700;">{{ total_submissions }}</div>
+        </div>
+        <div style="background:#f8fafc; padding:1rem; border-radius:6px; border:1px solid #e2e8f0;">
+            <div class="muted" style="font-size:0.85rem;">Claims Checked</div>
+            <div style="font-size:1.5rem; font-weight:700;">{{ total_claims }}</div>
+        </div>
+    </div>
+
+    <h3>Verdict Breakdown</h3>
+    <canvas id="verdictChart" height="140"></canvas>
+
+    <h3 style="margin-top:1.5rem;">Recent Submissions</h3>
+    <ul style="padding-left:1.25rem; font-size:0.9rem;">
+        {% for sub in recent_submissions %}
+            <li style="margin-bottom:0.4rem;">
+                <strong>[{{ sub.input_type | upper }}]</strong>
+                {{ sub.raw_input[:80] }}{% if sub.raw_input | length > 80 %}...{% endif %}
+                <span class="muted">({{ sub.created_at.strftime('%Y-%m-%d %H:%M') }})</span>
+            </li>
+        {% endfor %}
+    </ul>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('verdictChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Supported', 'Contradicted', 'Partially Supported', 'Insufficient Evidence'],
+            datasets: [{
+                label: 'Claims',
+                data: [
+                    {{ verdict_counts['Supported'] }},
+                    {{ verdict_counts['Contradicted'] }},
+                    {{ verdict_counts['Partially Supported'] }},
+                    {{ verdict_counts['Insufficient Evidence'] }}
+                ],
+                backgroundColor: ['#16a34a', '#dc2626', '#d97706', '#64748b']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+</script>
+{% endblock %}

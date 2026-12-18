@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Home - InfoVerify{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>InfoVerify</h1>
+    <p>Evidence-Grounded Explainable AI Framework for Misinformation and Factual Claim Verification.</p>
+
+    {% if session.get('user_id') %}
+        <div class="tabs" style="margin-top: 1.5rem;">
+            <form method="POST" action="{{ url_for('verify.verify_text') }}" style="margin-bottom: 1.5rem;">
+                <label for="text">Verify Text / Claim</label>
+                <textarea id="text" name="text" rows="4" placeholder="Paste a claim, social media post, or paragraph..." required style="width:100%; padding:0.6rem; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box; margin-top:0.35rem;"></textarea>
+                <button type="submit">Extract &amp; Verify Text</button>
+            </form>
+
+            <hr style="border:none; border-top:1px solid #e2e8f0; margin:1.5rem 0;">
+
+            <form method="POST" action="{{ url_for('verify.verify_url') }}" style="margin-bottom: 1.5rem;">
+                <label for="url">Verify News / Website URL</label>
+                <input type="url" id="url" name="url" placeholder="https://example.com/news-article" required>
+                <button type="submit">Fetch &amp; Extract URL</button>
+            </form>
+
+            <hr style="border:none; border-top:1px solid #e2e8f0; margin:1.5rem 0;">
+
+            <form method="POST" action="{{ url_for('verify.verify_image') }}" enctype="multipart/form-data">
+                <label for="image">Verify Screenshot / Image (OCR)</label>
+                <input type="file" id="image" name="image" accept="image/*" required>
+                <button type="submit">Upload &amp; Extract Text</button>
+            </form>
+        </div>
+    {% else %}
+        <p><a href="{{ url_for('auth.login') }}">Log in</a> or <a href="{{ url_for('auth.register') }}">register</a> to start verifying claims.</p>
+    {% endif %}
+</div>
+{% endblock %}

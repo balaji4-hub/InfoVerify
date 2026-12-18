@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Verification Report - InfoVerify{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>{{ title }}</h2>
+    <p class="muted">
+        <strong>Input Type:</strong> {{ submission.input_type | upper }} |
+        <strong>Published Date:</strong> {{ published_date }} |
+        <strong>Submission ID:</strong> #{{ submission.id }}
+    </p>
+
+    <h3>Verified Factual Claims ({{ claims | length }})</h3>
+    {% if claims %}
+        <ol style="padding-left: 1.25rem; line-height: 1.6;">
+            {% for claim in claims %}
+                {% set badge_color = "#64748b" %}
+                {% if claim.verdict == "Supported" %}
+                    {% set badge_color = "#16a34a" %}
+                {% elif claim.verdict == "Contradicted" %}
+                    {% set badge_color = "#dc2626" %}
+                {% elif claim.verdict == "Partially Supported" %}
+                    {% set badge_color = "#d97706" %}
+                {% endif %}
+
+                <li style="margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #e2e8f0;">
+                    <div style="margin-bottom: 0.4rem;">
+                        <strong>{{ claim.claim_text }}</strong>
+                    </div>
+                    <div style="margin-bottom: 0.5rem;">
+                        <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:999px; font-size:0.8rem; font-weight:700; color:#fff; background:{{ badge_color }};">
+                            {{ claim.verdict }} ({{ claim.confidence_score }}%)
+                        </span>
+                    </div>
+                    {% if claim.explanation %}
+                        <p style="margin: 0.35rem 0 0.6rem 0; font-size: 0.9rem; color: #334155;">
+                            {{ claim.explanation }}
+                        </p>
+                    {% endif %}
+
+                    {% if claim.evidences %}
+                        <ul style="padding-left: 1.2rem; font-size: 0.9rem; color: #334155;">
+                            {% for ev in claim.evidences %}
+                                <li style="margin-bottom: 0.5rem;">
+                                    <a href="{{ ev.source_url }}" target="_blank" rel="noopener noreferrer" style="font-weight:600; color:#2563eb;">
+                                        {{ ev.source_name }}
+                                    </a>
+                                    <span class="muted" style="font-size:0.8rem;">
+                                        ({{ ev.published_date }} | Stance: <strong>{{ ev.stance }}</strong> | Credibility: {{ (ev.credibility_score * 100) | round(0) | int }}%)
+                                    </span>
+                                    <p style="margin: 0.2rem 0 0 0;">{{ ev.snippet }}</p>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="muted" style="font-size:0.85rem;">No external evidence found for this claim.</p>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% else %}
+        <p class="muted">No checkable factual claims were detected in this text.</p>
+    {% endif %}
+
+    <h3>Extracted Raw Text</h3>
+    <pre style="white-space: pre-wrap; background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid #e2e8f0; font-family: inherit;">{{ submission.extracted_text }}</pre>
+
+    <a href="{{ url_for('index') }}" style="display:inline-block; margin-top:1rem;">&larr; Verify another item</a>
+</div>
+{% endblock %}

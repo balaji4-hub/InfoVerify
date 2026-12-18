@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Register - InfoVerify{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Create an Account</h2>
+    <form method="POST" action="{{ url_for('auth.register') }}">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" required>
+
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required>
+
+        <button type="submit">Register</button>
+    </form>
+    <p class="muted">Already have an account? <a href="{{ url_for('auth.login') }}">Login here</a>.</p>
+</div>
+{% endblock %}
