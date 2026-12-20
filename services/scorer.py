@@ -18,21 +18,122 @@ HIGH_CREDIBILITY_DOMAINS = (
     "theguardian.com",
 )
 
+TIER_SCORES = {
+    "whitelist": 0.95,
+    "trusted": 0.88,
+    "neutral": 0.55,
+    "watchlist": 0.40,
+    "flagged": 0.20,
+}
 
-def score_source_credibility(url: str) -> float:
-    """Return a credibility score between 0.3 and 0.95 based on domain."""
+
+def normalize_domain(url_or_domain: str) -> str:
+    """Extract a clean lowercase domain without scheme, port, path, or leading www."""
+    raw = (url_or_domain or "").strip().lower()
+    if not raw:
+        return ""
+    if "://" not in raw:
+        raw = f"https://{raw}"
     try:
-        domain = urlparse(url).netloc.lower()
+        host = urlparse(raw).netloc.split(":")[0]
     except Exception:
-        return 0.5
+        return ""
+    return host[4:] if host.startswith("www.") else host
+
+
+def get_domain_credibility(url_or_domain: str) -> tuple[float, str, str]:
+    """Return (score, tier, origin) checking DB DomainTrust overrides first."""
+    domain = normalize_domain(url_or_domain)
+    if not domain:
+        return 0.5, "neutral", "default"
+
+    try:
+        from database.models import DomainTrust
+
+        # Exact match first, then parent-domain match
+        parts = domain.split(".")
+        candidates = [".".join(parts[i:]) for i in range(max(len(parts) - 1, 1))]
+        if domain not in candidates:
+            candidates.insert(0, domain)
+
+        rows = DomainTrust.query.filter(DomainTrust.domain.in_(candidates)).all()
+        if rows:
+            by_domain = {r.domain: r for r in rows}
+            for cand in candidates:
+                if cand in by_domain:
+                    row = by_domain[cand]
+                    return round(float(row.credibility_score), 2), row.trust_tier, "override"
+    except Exception:
+        # Outside Flask app context (e.g. standalone eval scripts)
+        pass
 
     if domain.endswith(".gov") or domain.endswith(".edu"):
-        return 0.92
-    if any(trusted in domain for trusted in HIGH_CREDIBILITY_DOMAINS):
-        return 0.88
+        return 0.92, "trusted", "default"
+    if any(domain == trusted or domain.endswith(f".{trusted}") for trusted in HIGH_CREDIBILITY_DOMAINS):
+        return 0.88, "trusted", "default"
     if domain.endswith(".org"):
-        return 0.72
-    return 0.55
+        return 0.72, "neutral", "default"
+    return 0.55, "neutral", "default"
+
+
+def score_source_credibility(url: str) -> float:
+    """Return a credibility score between 0.2 and 0.95 based on domain."""
+    score, _, _ = get_domain_credibility(url)
+    return score
+
+
+def compute_summary_score(claims: list) -> dict:
+    """Aggregate per-claim verdicts into an overall report summary scorecard."""
+    counts = {
+        "Supported": 0,
+        "Contradicted": 0,
+        "Partially Supported": 0,
+        "Insufficient Evidence": 0,
+    }
+    if not claims:
+        return {
+            "total": 0,
+            "counts": counts,
+            "avg_confidence": 0.0,
+            "overall_score": 0.0,
+            "overall_label": "No Claims",
+            "watch_count": 0,
+        }
+
+    total = len(claims)
+    conf_sum = 0.0
+    score_sum = 0.0
+    weight_map = {
+        "Supported": 1.0,
+        "Partially Supported": 0.5,
+        "Insufficient Evidence": 0.35,
+        "Contradicted": 0.0,
+    }
+    for claim in claims:
+        verdict = claim.verdict if hasattr(claim, "verdict") else claim.get("verdict", "Insufficient Evidence")
+        conf = float(claim.confidence_score if hasattr(claim, "confidence_score") else claim.get("confidence", 0.0))
+        counts[verdict] = counts.get(verdict, 0) + 1
+        conf_sum += conf
+        score_sum += weight_map.get(verdict, 0.35)
+
+    overall_score = round((score_sum / total) * 100, 1)
+    if counts["Insufficient Evidence"] == total:
+        overall_label = "Insufficient Evidence"
+    elif overall_score >= 75:
+        overall_label = "Mostly Supported"
+    elif overall_score >= 45:
+        overall_label = "Mixed / Partially Supported"
+    else:
+        overall_label = "Mostly Contradicted"
+
+    return {
+        "total": total,
+        "counts": counts,
+        "avg_confidence": round(conf_sum / total, 1),
+        "overall_score": overall_score,
+        "overall_label": overall_label,
+        "watch_count": counts["Insufficient Evidence"],
+    }
 
 
 def _extract_year(date_str: str) -> int | None:

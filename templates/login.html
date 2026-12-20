@@ -2,17 +2,23 @@
 {% block title %}Login - InfoVerify{% endblock %}
 
 {% block content %}
-<div class="card">
-    <h2>Login</h2>
+<div class="card card-auth tilt-card">
+    <div style="text-align:center; margin-bottom:1.25rem;">
+        <div class="feature-icon fi-blue" style="width:52px; height:52px; font-size:1.5rem; margin:0 auto 0.75rem auto;">
+            <i class="bi bi-shield-lock"></i>
+        </div>
+        <h2 style="margin:0;">Welcome Back</h2>
+        <p class="muted" style="margin:0.25rem 0 0 0;">Log in to verify claims and view your reports.</p>
+    </div>
     <form method="POST" action="{{ url_for('auth.login') }}">
         <label for="email">Email</label>
-        <input type="email" id="email" name="email" required>
+        <input type="email" id="email" name="email" placeholder="you@example.com" required>
 
         <label for="password">Password</label>
-        <input type="password" id="password" name="password" required>
+        <input type="password" id="password" name="password" placeholder="••••••••" required>
 
-        <button type="submit">Login</button>
+        <button type="submit"><i class="bi bi-box-arrow-in-right"></i> Login</button>
     </form>
-    <p class="muted">Don't have an account? <a href="{{ url_for('auth.register') }}">Register here</a>.</p>
+    <p class="muted" style="text-align:center; margin-top:1.1rem;">Don't have an account? <a href="{{ url_for('auth.register') }}">Register here</a>.</p>
 </div>
 {% endblock %}

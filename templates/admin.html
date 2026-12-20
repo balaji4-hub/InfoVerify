@@ -1,63 +1,235 @@
 {% extends "base.html" %}
-{% block title %}Admin Dashboard - InfoVerify{% endblock %}
+{% block title %}{% if lookup_only %}Domain Credibility Lookup{% else %}Admin Dashboard{% endif %} - InfoVerify{% endblock %}
 
 {% block content %}
+{% if not lookup_only %}
 <div class="card">
-    <h2>Admin Analytics Dashboard</h2>
+    <h2 style="margin:0 0 0.25rem 0;"><span class="gradient-text">Admin Analytics Dashboard</span></h2>
+    <p class="muted" style="margin:0;">System-wide verification metrics, verdict trends, and domain trustworthiness overview.</p>
 
-    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.25rem 0; text-align:center;">
-        <div style="background:#f8fafc; padding:1rem; border-radius:6px; border:1px solid #e2e8f0;">
-            <div class="muted" style="font-size:0.85rem;">Total Users</div>
-            <div style="font-size:1.5rem; font-weight:700;">{{ total_users }}</div>
+    <div class="stat-grid">
+        <div class="stat-box tilt-card">
+            <div class="stat-label">Total Users</div>
+            <div class="stat-value val-cyan">{{ total_users }}</div>
         </div>
-        <div style="background:#f8fafc; padding:1rem; border-radius:6px; border:1px solid #e2e8f0;">
-            <div class="muted" style="font-size:0.85rem;">Submissions</div>
-            <div style="font-size:1.5rem; font-weight:700;">{{ total_submissions }}</div>
+        <div class="stat-box tilt-card">
+            <div class="stat-label">Submissions</div>
+            <div class="stat-value val-violet">{{ total_submissions }}</div>
         </div>
-        <div style="background:#f8fafc; padding:1rem; border-radius:6px; border:1px solid #e2e8f0;">
-            <div class="muted" style="font-size:0.85rem;">Claims Checked</div>
-            <div style="font-size:1.5rem; font-weight:700;">{{ total_claims }}</div>
+        <div class="stat-box tilt-card">
+            <div class="stat-label">Claims Checked</div>
+            <div class="stat-value val-emerald">{{ total_claims }}</div>
+        </div>
+        <div class="stat-box tilt-card">
+            <div class="stat-label">Open Flags</div>
+            <div class="stat-value val-amber">{{ flagged_claims | selectattr('status', 'equalto', 'open') | list | length }}</div>
         </div>
     </div>
 
-    <h3>Verdict Breakdown</h3>
-    <canvas id="verdictChart" height="140"></canvas>
+    <div class="chart-grid">
+        <div class="chart-card tilt-card">
+            <h4><i class="bi bi-pie-chart-fill" style="color:#8b5cf6;"></i> Verdict Distribution</h4>
+            <div class="chart-wrap">
+                <canvas id="chart-verdict-dist"></canvas>
+            </div>
+        </div>
+        <div class="chart-card tilt-card">
+            <h4><i class="bi bi-graph-up" style="color:#22d3ee;"></i> Verifications Over Time</h4>
+            <div class="chart-wrap">
+                <canvas id="chart-over-time"></canvas>
+            </div>
+        </div>
+        <div class="chart-card tilt-card">
+            <h4><i class="bi bi-globe2" style="color:#10b981;"></i> Top Checked Domains</h4>
+            <div class="chart-wrap">
+                <canvas id="chart-top-domains"></canvas>
+                {% if not chart_data.top_domains %}
+                    <div class="chart-center-label"><span>No domains yet</span></div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <script type="application/json" id="analytics-chart-data">{{ chart_data | tojson }}</script>
+</div>
+{% endif %}
 
-    <h3 style="margin-top:1.5rem;">Recent Submissions</h3>
-    <ul style="padding-left:1.25rem; font-size:0.9rem;">
+<div class="card">
+    <h2 style="margin-top:0;"><i class="bi bi-globe2"></i> Source Credibility Lookup &amp; Watchlist</h2>
+    <form method="GET" action="{{ url_for('admin.domain_lookup' if lookup_only else 'admin.dashboard') }}" class="btn-row" style="align-items:flex-end;">
+        <div style="flex:1; min-width:220px;">
+            <label for="domain_search" style="margin-top:0;">Enter Domain or URL</label>
+            <input type="text" id="domain_search" name="q" value="{{ domain_query or '' }}" placeholder="e.g. reuters.com, wikipedia.org, example.com">
+        </div>
+        <button type="submit" class="btn-inline" style="height:44px;"><i class="bi bi-search"></i> Lookup Domain</button>
+    </form>
+
+    {% if domain_report %}
+        <div class="sub-panel" style="margin-top:1.1rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                <h3 style="margin:0;">{{ domain_report.domain }}</h3>
+                <div class="btn-row">
+                    <span class="badge badge-{{ domain_report.trust_tier }}">{{ domain_report.trust_tier | upper }}</span>
+                    <span class="muted" style="font-size:0.8rem; margin:0;">({{ domain_report.origin }} rule)</span>
+                </div>
+            </div>
+            <div class="stat-grid">
+                <div class="stat-box tilt-card">
+                    <div class="stat-label">Credibility Score</div>
+                    <div class="stat-value val-cyan">{{ (domain_report.credibility_score * 100) | round(0) | int }}%</div>
+                </div>
+                <div class="stat-box tilt-card">
+                    <div class="stat-label">InfoVerify Accuracy</div>
+                    <div class="stat-value val-emerald">{% if domain_report.historical_accuracy is not none %}{{ domain_report.historical_accuracy }}%{% else %}N/A{% endif %}</div>
+                </div>
+                <div class="stat-box tilt-card">
+                    <div class="stat-label">Claims Checked</div>
+                    <div class="stat-value">{{ domain_report.claim_count }}</div>
+                </div>
+                <div class="stat-box tilt-card">
+                    <div class="stat-label">Evidence Citations</div>
+                    <div class="stat-value">{{ domain_report.evidence_count }}</div>
+                </div>
+            </div>
+
+            {% if domain_report.recent_claims %}
+                <h4 style="margin-bottom:0.45rem;">Past Claims Checked from {{ domain_report.domain }}</h4>
+                <ul style="padding-left:1.25rem; font-size:0.9rem; margin-top:0;">
+                    {% for c in domain_report.recent_claims %}
+                        <li style="margin-bottom:0.4rem;">
+                            <strong>{{ c.verdict }}</strong> ({{ c.confidence_score }}%) &mdash; {{ c.claim_text }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="muted">No claims verified using this domain yet.</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if not lookup_only %}
+        <hr class="divider">
+        <h3><i class="bi bi-sliders"></i> Manage Domain Trust Tiers / Watchlist</h3>
+        <form method="POST" action="{{ url_for('admin.upsert_domain_rule') }}" class="grid-2" style="align-items:end;">
+            <div>
+                <label for="rule_domain" style="margin-top:0;">Domain</label>
+                <input type="text" id="rule_domain" name="domain" placeholder="example.com" required>
+            </div>
+            <div>
+                <label for="rule_tier" style="margin-top:0;">Trust Tier</label>
+                <select id="rule_tier" name="trust_tier">
+                    {% for tier, score in tier_scores.items() %}
+                        <option value="{{ tier }}">{{ tier | title }} (default {{ (score * 100) | int }}%)</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="rule_score" style="margin-top:0;">Custom Score 0–1 (optional)</label>
+                <input type="number" id="rule_score" name="credibility_score" step="0.01" min="0" max="1" placeholder="Leave blank for tier default">
+            </div>
+            <div>
+                <label for="rule_notes" style="margin-top:0;">Notes (optional)</label>
+                <input type="text" id="rule_notes" name="notes" placeholder="e.g. Official peer-reviewed source">
+            </div>
+            <button type="submit" class="btn-inline"><i class="bi bi-save"></i> Save Domain Rule</button>
+        </form>
+
+        {% if domain_rules %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Domain</th>
+                            <th>Tier</th>
+                            <th>Score</th>
+                            <th>Notes</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rule in domain_rules %}
+                            <tr>
+                                <td><strong>{{ rule.domain }}</strong></td>
+                                <td><span class="badge badge-{{ rule.trust_tier }}">{{ rule.trust_tier }}</span></td>
+                                <td>{{ (rule.credibility_score * 100) | round(0) | int }}%</td>
+                                <td>{{ rule.notes or '—' }}</td>
+                                <td>
+                                    <form method="POST" action="{{ url_for('admin.delete_domain_rule', domain_id=rule.id) }}" style="margin:0;">
+                                        <button type="submit" class="btn-inline btn-danger" style="padding:0.28rem 0.65rem; font-size:0.78rem;">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">No custom domain trust overrides yet.</p>
+        {% endif %}
+    {% endif %}
+</div>
+
+{% if not lookup_only %}
+<div class="card">
+    <h2 style="margin-top:0;"><i class="bi bi-flag-fill" style="color:#f59e0b;"></i> Flagged Claims Review Queue</h2>
+    {% if flagged_claims %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Claim &amp; Verdict</th>
+                        <th>Dispute Reason</th>
+                        <th>Counter-Source</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for flag in flagged_claims %}
+                        <tr>
+                            <td>
+                                <strong>{{ flag.claim.claim_text[:100] }}</strong><br>
+                                <span class="muted" style="font-size:0.8rem;">{{ flag.claim.verdict }} ({{ flag.claim.confidence_score }}%)</span>
+                            </td>
+                            <td>
+                                {{ flag.reason }}<br>
+                                <span class="muted" style="font-size:0.78rem;">by {{ flag.user.username }} &bull; {{ flag.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                            </td>
+                            <td>
+                                {% if flag.source_url %}
+                                    <a href="{{ flag.source_url }}" target="_blank" rel="noopener noreferrer">View Source</a>
+                                {% else %}
+                                    <span class="muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge badge-{{ flag.status }}">{{ flag.status }}</span></td>
+                            <td>
+                                <form method="POST" action="{{ url_for('admin.resolve_flag', flag_id=flag.id) }}" style="margin:0;">
+                                    <button type="submit" class="btn-inline {% if flag.status == 'open' %}btn-success{% else %}btn-secondary{% endif %}" style="padding:0.28rem 0.65rem; font-size:0.78rem;">
+                                        {% if flag.status == 'open' %}Resolve{% else %}Reopen{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="muted">No flagged claims waiting for review.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h3 style="margin-top:0;"><i class="bi bi-activity"></i> Recent Submissions</h3>
+    <ul style="padding-left:1.25rem; font-size:0.9rem; margin:0;">
         {% for sub in recent_submissions %}
-            <li style="margin-bottom:0.4rem;">
-                <strong>[{{ sub.input_type | upper }}]</strong>
-                {{ sub.raw_input[:80] }}{% if sub.raw_input | length > 80 %}...{% endif %}
-                <span class="muted">({{ sub.created_at.strftime('%Y-%m-%d %H:%M') }})</span>
+            <li style="margin-bottom:0.45rem;">
+                <span class="badge badge-type" style="font-size:0.7rem;">{{ sub.input_type | upper }}</span>
+                {{ sub.raw_input[:90] }}{% if sub.raw_input | length > 90 %}...{% endif %}
+                <span class="muted">({{ sub.created_at.strftime('%Y-%m-%d %H:%M UTC') }})</span>
             </li>
         {% endfor %}
     </ul>
 </div>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    const ctx = document.getElementById('verdictChart').getContext('2d');
-    new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: ['Supported', 'Contradicted', 'Partially Supported', 'Insufficient Evidence'],
-            datasets: [{
-                label: 'Claims',
-                data: [
-                    {{ verdict_counts['Supported'] }},
-                    {{ verdict_counts['Contradicted'] }},
-                    {{ verdict_counts['Partially Supported'] }},
-                    {{ verdict_counts['Insufficient Evidence'] }}
-                ],
-                backgroundColor: ['#16a34a', '#dc2626', '#d97706', '#64748b']
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-        }
-    });
-</script>
+{% endif %}
 {% endblock %}

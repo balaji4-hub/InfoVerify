@@ -13,3 +13,4 @@ chromadb
 duckduckgo-search
 transformers
 torch
+pypdf

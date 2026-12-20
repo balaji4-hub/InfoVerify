@@ -3,35 +3,137 @@
 
 {% block content %}
 <div class="card">
-    <h1>InfoVerify</h1>
-    <p>Evidence-Grounded Explainable AI Framework for Misinformation and Factual Claim Verification.</p>
-
-    {% if session.get('user_id') %}
-        <div class="tabs" style="margin-top: 1.5rem;">
-            <form method="POST" action="{{ url_for('verify.verify_text') }}" style="margin-bottom: 1.5rem;">
-                <label for="text">Verify Text / Claim</label>
-                <textarea id="text" name="text" rows="4" placeholder="Paste a claim, social media post, or paragraph..." required style="width:100%; padding:0.6rem; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box; margin-top:0.35rem;"></textarea>
-                <button type="submit">Extract &amp; Verify Text</button>
-            </form>
-
-            <hr style="border:none; border-top:1px solid #e2e8f0; margin:1.5rem 0;">
-
-            <form method="POST" action="{{ url_for('verify.verify_url') }}" style="margin-bottom: 1.5rem;">
-                <label for="url">Verify News / Website URL</label>
-                <input type="url" id="url" name="url" placeholder="https://example.com/news-article" required>
-                <button type="submit">Fetch &amp; Extract URL</button>
-            </form>
-
-            <hr style="border:none; border-top:1px solid #e2e8f0; margin:1.5rem 0;">
-
-            <form method="POST" action="{{ url_for('verify.verify_image') }}" enctype="multipart/form-data">
-                <label for="image">Verify Screenshot / Image (OCR)</label>
-                <input type="file" id="image" name="image" accept="image/*" required>
-                <button type="submit">Upload &amp; Extract Text</button>
-            </form>
+    <div class="hero-grid">
+        <div>
+            <div class="hero-eyebrow">
+                <i class="bi bi-stars"></i> Explainable AI Verification
+            </div>
+            <h1 class="hero-title">Verify Facts with <span class="gradient-text">Live Evidence</span></h1>
+            <p class="hero-sub">
+                Extract checkable claims from text, articles, screenshots, or PDFs.
+                InfoVerify cross-references Wikipedia, web sources, and fact-checkers with DeBERTa NLI stance scoring.
+            </p>
+            {% if not session.get('user_id') %}
+                <div class="btn-row" style="margin-top:1.35rem;">
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-inline"><i class="bi bi-rocket-takeoff"></i> Get Started</a>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-inline btn-outline"><i class="bi bi-box-arrow-in-right"></i> Log In</a>
+                </div>
+            {% endif %}
         </div>
-    {% else %}
-        <p><a href="{{ url_for('auth.login') }}">Log in</a> or <a href="{{ url_for('auth.register') }}">register</a> to start verifying claims.</p>
-    {% endif %}
+
+        <!-- Single lightweight floating SVG/CSS 3D shield -->
+        <div class="shield-stage" aria-hidden="true">
+            <div class="shield-3d">
+                <div class="shield-ring"></div>
+                <svg viewBox="0 0 160 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="shieldBody" x1="20" y1="10" x2="140" y2="170" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#38BDF8"/>
+                            <stop offset="48%" stop-color="#6366F1"/>
+                            <stop offset="100%" stop-color="#8B5CF6"/>
+                        </linearGradient>
+                        <linearGradient id="shieldInner" x1="35" y1="24" x2="125" y2="152" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#0F172A" stop-opacity="0.88"/>
+                            <stop offset="100%" stop-color="#1E1B4B" stop-opacity="0.94"/>
+                        </linearGradient>
+                        <linearGradient id="checkGlow" x1="52" y1="90" x2="112" y2="70" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#34D399"/>
+                            <stop offset="100%" stop-color="#22D3EE"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M80 8L142 32V84C142 125.5 114.8 158.6 80 172C45.2 158.6 18 125.5 18 84V32L80 8Z" fill="url(#shieldBody)"/>
+                    <path d="M80 19L131 39V83C131 118.2 108.5 146.5 80 158.8C51.5 146.5 29 118.2 29 83V39L80 19Z" fill="url(#shieldInner)" stroke="#67E8F9" stroke-opacity="0.45" stroke-width="1.5"/>
+                    <path d="M55 92L73 110L109 68" stroke="url(#checkGlow)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <div class="feature-strip">
+        <div class="feature-tile tilt-card">
+            <div class="feature-icon fi-blue"><i class="bi bi-diagram-3"></i></div>
+            <div><strong>Multi-Source RAG</strong><span>Wiki, Web &amp; Fact Checks</span></div>
+        </div>
+        <div class="feature-tile tilt-card">
+            <div class="feature-icon fi-cyan"><i class="bi bi-cpu"></i></div>
+            <div><strong>DeBERTa NLI</strong><span>Stance &amp; confidence AI</span></div>
+        </div>
+        <div class="feature-tile tilt-card">
+            <div class="feature-icon fi-emerald"><i class="bi bi-file-earmark-pdf"></i></div>
+            <div><strong>Batch &amp; PDFs</strong><span>Multi-claim scorecards</span></div>
+        </div>
+        <div class="feature-tile tilt-card">
+            <div class="feature-icon fi-violet"><i class="bi bi-graph-up-arrow"></i></div>
+            <div><strong>Visual Reports</strong><span>Charts, graph &amp; timeline</span></div>
+        </div>
+    </div>
 </div>
+
+{% if session.get('user_id') %}
+<div class="card">
+    <h2 style="margin:0 0 0.25rem 0;"><i class="bi bi-search"></i> Start Verification</h2>
+    <p class="muted" style="margin:0;">Choose an input mode below — each claim is extracted, cross-checked, and scored automatically.</p>
+
+    <div class="tab-bar">
+        <button type="button" class="tab-btn active" data-tab="tab-text"><i class="bi bi-chat-square-text"></i> Text</button>
+        <button type="button" class="tab-btn" data-tab="tab-url"><i class="bi bi-link-45deg"></i> URL</button>
+        <button type="button" class="tab-btn" data-tab="tab-image"><i class="bi bi-image"></i> Image / OCR</button>
+        <button type="button" class="tab-btn" data-tab="tab-batch"><i class="bi bi-layers"></i> Batch / PDF</button>
+        <button type="button" class="tab-btn" data-tab="tab-compare"><i class="bi bi-layout-split"></i> Compare</button>
+    </div>
+
+    <div id="tab-text" class="tab-panel active">
+        <form method="POST" action="{{ url_for('verify.verify_text') }}" data-verify-loading="true">
+            <label for="text">Paste a Claim, Post, or Paragraph</label>
+            <textarea id="text" name="text" rows="5" placeholder="Example: NASA landed humans on the Moon in 1969. The Eiffel Tower is in Berlin." required></textarea>
+            <button type="submit"><i class="bi bi-shield-check"></i> Extract &amp; Verify Text</button>
+        </form>
+    </div>
+
+    <div id="tab-url" class="tab-panel">
+        <form method="POST" action="{{ url_for('verify.verify_url') }}" data-verify-loading="true">
+            <label for="url">News or Website Article URL</label>
+            <input type="url" id="url" name="url" placeholder="https://example.com/news-article" required>
+            <button type="submit"><i class="bi bi-globe"></i> Fetch &amp; Verify URL</button>
+        </form>
+    </div>
+
+    <div id="tab-image" class="tab-panel">
+        <form method="POST" action="{{ url_for('verify.verify_image') }}" enctype="multipart/form-data" data-verify-loading="true">
+            <label for="image">Screenshot or Image (OCR)</label>
+            <input type="file" id="image" name="image" accept="image/*" required>
+            <p class="muted">Supports PNG, JPG, JPEG, WEBP, BMP, TIFF (requires local Tesseract OCR).</p>
+            <button type="submit"><i class="bi bi-card-image"></i> Upload &amp; Verify Image</button>
+        </form>
+    </div>
+
+    <div id="tab-batch" class="tab-panel">
+        <form method="POST" action="{{ url_for('verify.verify_batch') }}" enctype="multipart/form-data" data-verify-loading="true">
+            <label for="document">Upload PDF or TXT Document</label>
+            <input type="file" id="document" name="document" accept=".pdf,.txt">
+            <p class="muted" style="text-align:center; margin:0.9rem 0 0.25rem 0;">&mdash; OR paste multiple claims below (one per line, up to 15) &mdash;</p>
+            <label for="claims_text">Multiple Claims</label>
+            <textarea id="claims_text" name="claims_text" rows="5" placeholder="The Eiffel Tower is located in Paris.&#10;Water boils at 50 degrees Celsius at sea level.&#10;NASA landed humans on the Moon in 1969."></textarea>
+            <button type="submit"><i class="bi bi-file-earmark-check"></i> Verify Batch / Document</button>
+        </form>
+    </div>
+
+    <div id="tab-compare" class="tab-panel">
+        <form method="POST" action="{{ url_for('verify.verify_compare') }}" data-verify-loading="true">
+            <p class="muted">Paste two statements or two article URLs (<code>http://</code> or <code>https://</code>) to highlight shared vs. conflicting claims side by side.</p>
+            <div class="grid-2">
+                <div>
+                    <label for="side_a">Source / Statement A</label>
+                    <textarea id="side_a" name="side_a" rows="5" placeholder="Paste text or https://... URL for Side A" required></textarea>
+                </div>
+                <div>
+                    <label for="side_b">Source / Statement B</label>
+                    <textarea id="side_b" name="side_b" rows="5" placeholder="Paste text or https://... URL for Side B" required></textarea>
+                </div>
+            </div>
+            <button type="submit"><i class="bi bi-intersect"></i> Compare Side by Side</button>
+        </form>
+    </div>
+</div>
+{% endif %}
 {% endblock %}

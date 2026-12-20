@@ -3,68 +3,308 @@
 
 {% block content %}
 <div class="card">
-    <h2>{{ title }}</h2>
-    <p class="muted">
-        <strong>Input Type:</strong> {{ submission.input_type | upper }} |
-        <strong>Published Date:</strong> {{ published_date }} |
-        <strong>Submission ID:</strong> #{{ submission.id }}
-    </p>
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.85rem;">
+        <div>
+            <h2 style="margin:0;"><span class="gradient-text">{{ title }}</span></h2>
+            <p class="muted" style="margin:0.35rem 0 0 0;">
+                <span class="badge badge-type">{{ submission.input_type | upper }}</span>
+                <span style="margin-left:0.5rem;"><i class="bi bi-calendar3"></i> {{ published_date }}</span>
+                <span style="margin-left:0.5rem;">ID #{{ submission.id }}</span>
+            </p>
+        </div>
+        <div class="btn-row no-print">
+            {% if claims %}
+                <a href="{{ url_for('verify.export_csv', submission_id=submission.id) }}" class="btn btn-inline btn-outline"><i class="bi bi-filetype-csv"></i> CSV</a>
+                <a href="{{ url_for('verify.export_json', submission_id=submission.id) }}" class="btn btn-inline btn-outline"><i class="bi bi-filetype-json"></i> JSON</a>
+                <a href="{{ url_for('verify.print_submission', submission_id=submission.id) }}" target="_blank" class="btn btn-inline btn-secondary"><i class="bi bi-printer"></i> Print / PDF</a>
+            {% endif %}
+            {% if print_mode %}
+                <button type="button" class="btn btn-inline" onclick="window.print()"><i class="bi bi-printer"></i> Print Now</button>
+            {% endif %}
+        </div>
+    </div>
 
-    <h3>Verified Factual Claims ({{ claims | length }})</h3>
+    {% if print_mode %}
+        <script>window.addEventListener('load', () => setTimeout(() => window.print(), 350));</script>
+    {% endif %}
+
+    {% if comparison %}
+        <hr class="divider">
+        <h3><i class="bi bi-layout-split"></i> Side-by-Side Claim Comparison</h3>
+        <div class="stat-grid">
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Shared / Aligned</div>
+                <div class="stat-value val-emerald">{{ comparison.shared | length }}</div>
+            </div>
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Conflicting</div>
+                <div class="stat-value val-rose">{{ comparison.conflicting | length }}</div>
+            </div>
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Unique to A</div>
+                <div class="stat-value val-cyan">{{ comparison.only_a | length }}</div>
+            </div>
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Unique to B</div>
+                <div class="stat-value val-violet">{{ comparison.only_b | length }}</div>
+            </div>
+        </div>
+
+        {% if comparison.conflicting %}
+            <div class="sub-panel" style="border-left:4px solid #ef4444;">
+                <h4 style="margin-top:0; color:#f87171;"><i class="bi bi-exclamation-octagon"></i> Conflicting Claims</h4>
+                {% for pair in comparison.conflicting %}
+                    <div class="grid-2" style="margin-bottom:0.75rem; padding-bottom:0.75rem; border-bottom:1px solid rgba(148,163,184,0.16);">
+                        <div><strong>A:</strong> {{ pair.claim_a }}</div>
+                        <div><strong>B:</strong> {{ pair.claim_b }} <span class="badge badge-contradicted">{{ pair.score }}% conflict</span></div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if comparison.shared %}
+            <div class="sub-panel" style="border-left:4px solid #10b981;">
+                <h4 style="margin-top:0; color:#34d399;"><i class="bi bi-check2-circle"></i> Shared / Aligned Claims</h4>
+                {% for pair in comparison.shared %}
+                    <div class="grid-2" style="margin-bottom:0.75rem; padding-bottom:0.75rem; border-bottom:1px solid rgba(148,163,184,0.16);">
+                        <div><strong>A:</strong> {{ pair.claim_a }}</div>
+                        <div><strong>B:</strong> {{ pair.claim_b }} <span class="badge badge-supported">{{ pair.score }}% match</span></div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="grid-2" style="margin-top:1rem;">
+            <div class="sub-panel">
+                <h4 style="margin-top:0;">Side A: {{ comparison.label_a }}</h4>
+                <p class="muted" style="font-size:0.82rem;">Unique claims:</p>
+                {% if comparison.only_a %}
+                    <ul style="padding-left:1.2rem; font-size:0.9rem;">
+                        {% for c in comparison.only_a %}<li>{{ c }}</li>{% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="muted">No unmatched claims.</p>
+                {% endif %}
+            </div>
+            <div class="sub-panel">
+                <h4 style="margin-top:0;">Side B: {{ comparison.label_b }}</h4>
+                <p class="muted" style="font-size:0.82rem;">Unique claims:</p>
+                {% if comparison.only_b %}
+                    <ul style="padding-left:1.2rem; font-size:0.9rem;">
+                        {% for c in comparison.only_b %}<li>{{ c }}</li>{% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="muted">No unmatched claims.</p>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+
     {% if claims %}
-        <ol style="padding-left: 1.25rem; line-height: 1.6;">
-            {% for claim in claims %}
-                {% set badge_color = "#64748b" %}
-                {% if claim.verdict == "Supported" %}
-                    {% set badge_color = "#16a34a" %}
-                {% elif claim.verdict == "Contradicted" %}
-                    {% set badge_color = "#dc2626" %}
-                {% elif claim.verdict == "Partially Supported" %}
-                    {% set badge_color = "#d97706" %}
+        <hr class="divider">
+        <h3 style="margin-top:0;"><i class="bi bi-speedometer2"></i> Summary Scorecard</h3>
+        <div class="stat-grid">
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Overall Score</div>
+                <div class="stat-value val-cyan">{{ summary.overall_score }}%</div>
+                <div class="muted" style="font-size:0.76rem;">{{ summary.overall_label }}</div>
+            </div>
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Supported</div>
+                <div class="stat-value val-emerald">{{ summary.counts['Supported'] }}</div>
+            </div>
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Partial</div>
+                <div class="stat-value val-amber">{{ summary.counts['Partially Supported'] }}</div>
+            </div>
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Contradicted</div>
+                <div class="stat-value val-rose">{{ summary.counts['Contradicted'] }}</div>
+            </div>
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Insufficient</div>
+                <div class="stat-value val-violet">{{ summary.counts['Insufficient Evidence'] }}</div>
+            </div>
+            <div class="stat-box tilt-card">
+                <div class="stat-label">Avg Confidence</div>
+                <div class="stat-value">{{ summary.avg_confidence }}%</div>
+            </div>
+        </div>
+
+        <!-- Interactive Chart.js Analytics -->
+        <div class="chart-grid">
+            <div class="chart-card tilt-card">
+                <h4><i class="bi bi-pie-chart" style="color:#22d3ee;"></i> Verdict Confidence Gauge</h4>
+                <div class="chart-wrap">
+                    <canvas id="chart-confidence"></canvas>
+                    <div class="chart-center-label">
+                        <strong>{{ summary.overall_score }}%</strong>
+                        <span>{{ summary.overall_label }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="chart-card tilt-card">
+                <h4><i class="bi bi-bar-chart-steps" style="color:#10b981;"></i> Source Stance Breakdown</h4>
+                <div class="chart-wrap">
+                    <canvas id="chart-sources"></canvas>
+                </div>
+            </div>
+            {% if chart_data.credibility_recency %}
+                <div class="chart-card tilt-card">
+                    <h4><i class="bi bi-shield-check" style="color:#8b5cf6;"></i> Credibility vs. Recency</h4>
+                    <div class="chart-wrap">
+                        <canvas id="chart-credibility"></canvas>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+        <script type="application/json" id="result-chart-data">{{ chart_data | tojson }}</script>
+
+        {% if summary.watch_count > 0 %}
+            <div class="watch-alert no-print">
+                <i class="bi bi-bell-fill"></i>
+                <strong>Watch Alert:</strong> {{ summary.watch_count }} claim(s) are currently <em>Insufficient Evidence</em>. Use <strong>Re-verify Claim</strong> below to check fresh web sources.
+            </div>
+        {% endif %}
+
+        <h3><i class="bi bi-list-check"></i> Verified Factual Claims ({{ claims | length }})</h3>
+        {% for claim in claims %}
+            {% set badge_class = "badge-insufficient" %}
+            {% if claim.verdict == "Supported" %}
+                {% set badge_class = "badge-supported" %}
+            {% elif claim.verdict == "Contradicted" %}
+                {% set badge_class = "badge-contradicted" %}
+            {% elif claim.verdict == "Partially Supported" %}
+                {% set badge_class = "badge-partial" %}
+            {% endif %}
+            {% set verdict_slug = claim.verdict | replace(' ', '-') %}
+
+            <div class="claim-card verdict-{{ verdict_slug }} tilt-card">
+                <div style="font-size:1.03rem; font-weight:700; color:#fff; margin-bottom:0.5rem;">
+                    {{ loop.index }}. {{ claim.claim_text }}
+                </div>
+                <div class="btn-row" style="margin-bottom:0.5rem;">
+                    <span class="badge {{ badge_class }}">
+                        {{ claim.verdict }} &bull; {{ claim.confidence_score }}%
+                    </span>
+                    {% if claim.verdict_history and claim.verdict_history[0].changed %}
+                        <span class="badge badge-changed"><i class="bi bi-arrow-repeat"></i> Verdict Changed</span>
+                    {% endif %}
+                    {% if claim.flags %}
+                        <span class="badge badge-open"><i class="bi bi-flag-fill"></i> {{ claim.flags | length }} Flag(s)</span>
+                    {% endif %}
+                </div>
+
+                {% if claim.explanation %}
+                    <p style="margin:0.4rem 0 0.75rem 0; font-size:0.92rem; color:#cbd5e1;">
+                        {{ claim.explanation }}
+                    </p>
                 {% endif %}
 
-                <li style="margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #e2e8f0;">
-                    <div style="margin-bottom: 0.4rem;">
-                        <strong>{{ claim.claim_text }}</strong>
-                    </div>
-                    <div style="margin-bottom: 0.5rem;">
-                        <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:999px; font-size:0.8rem; font-weight:700; color:#fff; background:{{ badge_color }};">
-                            {{ claim.verdict }} ({{ claim.confidence_score }}%)
-                        </span>
-                    </div>
-                    {% if claim.explanation %}
-                        <p style="margin: 0.35rem 0 0.6rem 0; font-size: 0.9rem; color: #334155;">
-                            {{ claim.explanation }}
-                        </p>
-                    {% endif %}
-
-                    {% if claim.evidences %}
-                        <ul style="padding-left: 1.2rem; font-size: 0.9rem; color: #334155;">
-                            {% for ev in claim.evidences %}
-                                <li style="margin-bottom: 0.5rem;">
-                                    <a href="{{ ev.source_url }}" target="_blank" rel="noopener noreferrer" style="font-weight:600; color:#2563eb;">
-                                        {{ ev.source_name }}
+                {% if claim.evidences %}
+                    <ul style="padding:0; margin:0; font-size:0.88rem;">
+                        {% for ev in claim.evidences %}
+                            <li class="evidence-item">
+                                <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.4rem; align-items:center;">
+                                    <a href="{{ ev.source_url }}" target="_blank" rel="noopener noreferrer" style="font-weight:700;">
+                                        <i class="bi bi-box-arrow-up-right"></i> {{ ev.source_name }}
                                     </a>
-                                    <span class="muted" style="font-size:0.8rem;">
-                                        ({{ ev.published_date }} | Stance: <strong>{{ ev.stance }}</strong> | Credibility: {{ (ev.credibility_score * 100) | round(0) | int }}%)
-                                    </span>
-                                    <p style="margin: 0.2rem 0 0 0;">{{ ev.snippet }}</p>
+                                    <div class="btn-row">
+                                        <span class="badge {% if ev.stance == 'supporting' %}badge-supported{% elif ev.stance == 'contradicting' %}badge-contradicted{% else %}badge-neutral{% endif %}">
+                                            {{ ev.stance }}
+                                        </span>
+                                        <span class="muted" style="font-size:0.78rem; margin:0;">
+                                            {{ ev.published_date }} &bull; Cred: {{ (ev.credibility_score * 100) | round(0) | int }}%
+                                        </span>
+                                    </div>
+                                </div>
+                                <p style="margin:0.35rem 0 0 0; color:#cbd5e1;">{{ ev.snippet }}</p>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="muted" style="font-size:0.85rem;">No external evidence found for this claim.</p>
+                {% endif %}
+
+                {% if claim.verdict_history %}
+                    <div class="sub-panel" style="font-size:0.82rem;">
+                        <strong><i class="bi bi-clock-history"></i> Re-verification History:</strong>
+                        <ul style="margin:0.35rem 0 0 0; padding-left:1.1rem;">
+                            {% for h in claim.verdict_history %}
+                                <li>
+                                    {{ h.checked_at.strftime('%Y-%m-%d %H:%M UTC') }}:
+                                    {{ h.previous_verdict }} ({{ h.previous_confidence }}%) &rarr;
+                                    <strong>{{ h.new_verdict }} ({{ h.new_confidence }}%)</strong>
+                                    {% if h.changed %}
+                                        <span class="badge badge-changed" style="font-size:0.68rem;">Changed</span>
+                                    {% else %}
+                                        <span class="muted">(Unchanged)</span>
+                                    {% endif %}
                                 </li>
                             {% endfor %}
                         </ul>
-                    {% else %}
-                        <p class="muted" style="font-size:0.85rem;">No external evidence found for this claim.</p>
-                    {% endif %}
-                </li>
-            {% endfor %}
-        </ol>
-    {% else %}
+                    </div>
+                {% endif %}
+
+                <div class="btn-row no-print" style="margin-top:0.85rem;">
+                    <form method="POST" action="{{ url_for('verify.reverify_claim', claim_id=claim.id) }}" data-verify-loading="true" style="margin:0;">
+                        <button type="submit" class="btn-inline btn-warning"><i class="bi bi-arrow-clockwise"></i> Re-verify Claim</button>
+                    </form>
+                    <details style="display:inline-block;">
+                        <summary class="btn btn-inline btn-outline" style="list-style:none;"><i class="bi bi-flag"></i> Flag Verdict</summary>
+                        <form method="POST" action="{{ url_for('verify.flag_claim', claim_id=claim.id) }}" class="sub-panel" style="min-width:290px;">
+                            <label style="margin-top:0; font-size:0.84rem;">Reason for dispute</label>
+                            <textarea name="reason" rows="2" placeholder="Explain why you disagree with this verdict..." required></textarea>
+                            <label style="font-size:0.84rem;">Counter-source URL (optional)</label>
+                            <input type="url" name="source_url" placeholder="https://example.com/counter-evidence">
+                            <button type="submit" class="btn-inline btn-danger" style="margin-top:0.65rem;">Submit Flag</button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+        {% endfor %}
+
+        {% if evidence_graph.edges %}
+            <div class="no-print" style="margin-top:1.75rem;">
+                <h3><i class="bi bi-diagram-3"></i> Interactive Evidence Graph</h3>
+                <p class="muted" style="font-size:0.85rem;">Hover over any claim, source, or link to inspect stance and snippet. Emerald = supporting, Coral = contradicting, Violet = neutral.</p>
+                <div class="graph-container">
+                    <svg id="evidence-graph-svg" width="100%"></svg>
+                </div>
+                <div id="evidence-graph-detail" class="graph-detail">Hover over a node or connection to view evidence details.</div>
+                <script type="application/json" id="evidence-graph-data">{{ evidence_graph | tojson }}</script>
+            </div>
+        {% endif %}
+
+        {% if timeline %}
+            <div style="margin-top:1.75rem;">
+                <h3><i class="bi bi-calendar-range"></i> Evidence Publication Timeline</h3>
+                <div class="timeline">
+                    {% for item in timeline %}
+                        <div class="timeline-item stance-{{ item.stance }}">
+                            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                                <strong style="color:#fff;">{{ item.published_date }}</strong>
+                                <span class="badge {% if item.stance == 'supporting' %}badge-supported{% elif item.stance == 'contradicting' %}badge-contradicted{% else %}badge-neutral{% endif %}">
+                                    {{ item.stance }}
+                                </span>
+                            </div>
+                            <div style="margin-top:0.25rem;">
+                                <a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer" style="font-weight:600;">{{ item.source_name }}</a>
+                                <span class="muted" style="font-size:0.8rem;">(Credibility: {{ item.credibility }}%)</span>
+                            </div>
+                            <div class="muted" style="font-size:0.8rem; margin-top:0.15rem;">Claim: {{ item.claim_text }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+    {% elif not comparison %}
         <p class="muted">No checkable factual claims were detected in this text.</p>
     {% endif %}
 
-    <h3>Extracted Raw Text</h3>
-    <pre style="white-space: pre-wrap; background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid #e2e8f0; font-family: inherit;">{{ submission.extracted_text }}</pre>
+    <h3 style="margin-top:1.75rem;"><i class="bi bi-file-text"></i> Extracted Raw Text</h3>
+    <pre class="raw-text">{{ submission.extracted_text }}</pre>
 
-    <a href="{{ url_for('index') }}" style="display:inline-block; margin-top:1rem;">&larr; Verify another item</a>
+    <a href="{{ url_for('index') }}" class="btn btn-inline btn-outline no-print" style="margin-top:1rem;"><i class="bi bi-arrow-left"></i> Verify Another Item</a>
 </div>
 {% endblock %}
